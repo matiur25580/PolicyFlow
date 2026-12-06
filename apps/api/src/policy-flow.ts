@@ -20,6 +20,7 @@ const Campaign=model("PolicyAcknowledgementCampaign",new Schema({organizationId:
 const Acknowledgement=model("PolicyAcknowledgement",new Schema({organizationId:{type:Schema.Types.ObjectId,required:true,index:true},campaignId:{type:Schema.Types.ObjectId,required:true,index:true},policyId:{type:Schema.Types.ObjectId,required:true,index:true},versionId:{type:Schema.Types.ObjectId,required:true},userId:{type:Schema.Types.ObjectId,required:true},acknowledgedAt:{type:Date,default:Date.now},attestationText:{type:String,maxlength:1000,default:"I acknowledge this policy."}},{timestamps:true}).index({organizationId:1,campaignId:1,userId:1},{unique:true}));
 const Review=model("PolicyReviewSchedule",new Schema({organizationId:{type:Schema.Types.ObjectId,required:true,index:true},policyId:{type:Schema.Types.ObjectId,required:true,index:true},dueAt:{type:Date,required:true},status:{type:String,enum:["scheduled","completed","cancelled"],default:"scheduled"},outcome:{type:String,enum:["retain","revise","retire"],default:null},notes:{type:String,maxlength:2000,default:""},reviewedBy:{type:Schema.Types.ObjectId,default:null},completedAt:Date,createdBy:{type:Schema.Types.ObjectId,required:true}},{timestamps:true}).index({organizationId:1,status:1,dueAt:1}));
 const Evidence=model("PolicyEvidenceReference",new Schema({organizationId:{type:Schema.Types.ObjectId,required:true,index:true},policyId:{type:Schema.Types.ObjectId,required:true,index:true},versionId:{type:Schema.Types.ObjectId,default:null},fileName:{type:String,required:true,maxlength:180},mediaType:{type:String,required:true,maxlength:120},referenceUrl:{type:String,required:true,maxlength:2048},sha256:{type:String,match:/^[a-f0-9]{64}$/i},note:{type:String,maxlength:1200,default:""},createdBy:{type:Schema.Types.ObjectId,required:true}},{timestamps:true}));
+const PolicyException=model("PolicyExceptionRequest",new Schema({organizationId:{type:Schema.Types.ObjectId,required:true,index:true},policyId:{type:Schema.Types.ObjectId,required:true,index:true},versionId:{type:Schema.Types.ObjectId,required:true},requesterId:{type:Schema.Types.ObjectId,required:true,index:true},reason:{type:String,enum:["regulatory","operational","technical","business_continuity","other"],required:true},justification:{type:String,required:true,maxlength:3000},compensatingControls:{type:String,required:true,maxlength:3000},requestedUntil:{type:Date,required:true},status:{type:String,enum:["pending","approved","rejected","revoked"],default:"pending"},reviewerId:{type:Schema.Types.ObjectId,default:null},decisionNote:{type:String,maxlength:2000,default:""},decidedAt:Date,revokedAt:Date,revocationNote:{type:String,maxlength:1000,default:""}},{timestamps:true}).index({organizationId:1,status:1,createdAt:-1}).index({organizationId:1,requesterId:1,createdAt:-1}).index({organizationId:1,policyId:1,createdAt:-1}));
 const Audit=model("PolicyAuditEvent",new Schema({organizationId:{type:Schema.Types.ObjectId,required:true,index:true},actorId:{type:Schema.Types.ObjectId,required:true},action:{type:String,required:true},entityType:{type:String,required:true},entityId:{type:String,required:true},metadata:{type:Schema.Types.Mixed,default:{}}},{timestamps:true}));
 const email=z.string().email().max(254).transform(v=>v.toLowerCase()),id=z.string().regex(/^[a-f\d]{24}$/i);
 const register=z.object({name:z.string().trim().min(2).max(100),email,password:z.string().min(12).max(128),organizationName:z.string().trim().min(2).max(120)}).strict();
@@ -74,6 +75,62 @@ router.get("/policies/:id/reviews",async(req:AuthRequest,res)=>{const p=req.prin
 router.post("/policies/:id/reviews",permit("owner","admin","policy_owner"),async(req:AuthRequest,res)=>{const p=req.principal!,policyId=id.parse(req.params.id),v=z.object({dueAt:z.coerce.date(),notes:z.string().max(2000).default("")}).strict().parse(req.body);if(v.dueAt.getTime()<Date.now()-86400000)return res.status(400).json({error:{code:"INVALID_DUE_DATE",message:"Review due date must be current or future"}});if(!await Policy.exists({_id:policyId,organizationId:p.organizationId}))return res.status(404).json({error:{code:"POLICY_NOT_FOUND",message:"Policy not found"}});const review=await Review.create({organizationId:p.organizationId,policyId,dueAt:v.dueAt,notes:v.notes,createdBy:p.userId});await audit(p,"policy.review_scheduled","review",String(review._id));return res.status(201).json(review);});
 router.patch("/reviews/:id/complete",permit("owner","admin","policy_owner"),async(req:AuthRequest,res)=>{const p=req.principal!,v=z.object({outcome:z.enum(["retain","revise","retire"]),notes:z.string().max(2000).default("")}).strict().parse(req.body),review=await Review.findOneAndUpdate({_id:id.parse(req.params.id),organizationId:p.organizationId,status:"scheduled"},{$set:{status:"completed",outcome:v.outcome,notes:v.notes,reviewedBy:p.userId,completedAt:new Date()}},{new:true});if(!review)return res.status(404).json({error:{code:"REVIEW_NOT_SCHEDULED",message:"Scheduled review not found"}});if(v.outcome==="retire")await Policy.updateOne({_id:review.policyId,organizationId:p.organizationId},{$set:{status:"archived"}});await audit(p,"policy.review_completed","review",String(review._id),{outcome:v.outcome});return res.json(review);});
 router.post("/policies/:id/evidence",permit("owner","admin","policy_owner","approver"),async(req:AuthRequest,res)=>{const p=req.principal!,policyId=id.parse(req.params.id),v=z.object({versionId:id.nullable().optional(),fileName:z.string().trim().min(1).max(180),mediaType:z.string().trim().min(3).max(120),referenceUrl:z.string().url().max(2048),sha256:z.string().regex(/^[a-f0-9]{64}$/i).optional(),note:z.string().max(1200).default("")}).strict().refine(x=>{try{const u=new URL(x.referenceUrl);return u.protocol==="https:"&&!u.username&&!u.password;}catch{return false;}},{message:"Evidence references must be HTTPS URLs"}).parse(req.body);if(!await Policy.exists({_id:policyId,organizationId:p.organizationId}))return res.status(404).json({error:{code:"POLICY_NOT_FOUND",message:"Policy not found"}});if(v.versionId&&!await Version.exists({_id:v.versionId,organizationId:p.organizationId,policyId}))return res.status(400).json({error:{code:"INVALID_VERSION",message:"Version does not belong to this policy"}});const e=await Evidence.create({...v,organizationId:p.organizationId,policyId,versionId:v.versionId||null,createdBy:p.userId});await audit(p,"policy.evidence_added","evidence",String(e._id));return res.status(201).json(e);});
+
+router.post("/policies/:id/exceptions",async(req:AuthRequest,res)=>{
+ const p=req.principal!,policyId=id.parse(req.params.id),v=z.object({versionId:id.optional(),reason:z.enum(["regulatory","operational","technical","business_continuity","other"]),justification:z.string().trim().min(20).max(3000),compensatingControls:z.string().trim().min(10).max(3000),requestedUntil:z.coerce.date()}).strict().parse(req.body);
+ const policy=await Policy.findOne({_id:policyId,organizationId:p.organizationId,status:"published"}).lean() as any;
+ if(!policy||!policy.currentVersionId)return res.status(404).json({error:{code:"PUBLISHED_POLICY_REQUIRED",message:"A published policy is required to request an exception"}});
+ const versionId=v.versionId||String(policy.currentVersionId),version=await Version.findOne({_id:versionId,organizationId:p.organizationId,policyId,status:"published"}).lean();
+ if(!version)return res.status(400).json({error:{code:"INVALID_POLICY_VERSION",message:"The requested version must be a published version of this policy"}});
+ const now=Date.now(),until=v.requestedUntil.getTime();
+ if(!Number.isFinite(until)||until<=now||until>now+365*86400000)return res.status(400).json({error:{code:"INVALID_EXCEPTION_PERIOD",message:"Exception expiry must be in the future and within 365 days"}});
+ const existing=await PolicyException.exists({organizationId:p.organizationId,policyId,requesterId:p.userId,status:"pending"});
+ if(existing)return res.status(409).json({error:{code:"PENDING_EXCEPTION_EXISTS",message:"You already have a pending exception request for this policy"}});
+ const item=await PolicyException.create({...v,organizationId:p.organizationId,policyId,versionId,requesterId:p.userId,status:"pending"});
+ await audit(p,"policy.exception_requested","policy_exception",String(item._id),{policyId:String(policyId),versionId,requestedUntil:v.requestedUntil.toISOString(),reason:v.reason});
+ return res.status(201).json(item);
+});
+router.get("/exceptions",async(req:AuthRequest,res)=>{
+ const p=req.principal!,page=Math.max(1,Math.floor(Number(req.query.page)||1)),limit=Math.min(100,Math.max(1,Math.floor(Number(req.query.limit)||25))),filter:Record<string,unknown>={organizationId:p.organizationId};
+ if(["pending","approved","rejected","revoked"].includes(String(req.query.status)))filter.status=req.query.status;
+ if(!["owner","admin","policy_owner","approver"].includes(p.role))filter.requesterId=p.userId;
+ const [items,total]=await Promise.all([PolicyException.find(filter).sort({createdAt:-1}).skip((page-1)*limit).limit(limit).lean(),PolicyException.countDocuments(filter)]);
+ const results=[];
+ for(const item of items){
+  const [policy,requester]=await Promise.all([Policy.findOne({_id:item.policyId,organizationId:p.organizationId}).select("title slug").lean() as any,User.findById(item.requesterId).select("name email").lean() as any]);
+  const effectiveStatus=(item.status==="approved"&&new Date(item.requestedUntil).getTime()<=Date.now())?"expired":item.status;
+  results.push({...item,effectiveStatus,policyTitle:policy?.title||"Policy",requesterName:requester?.name||"Workspace member"});
+ }
+ return res.json({items:results,page,limit,total,pages:Math.ceil(total/limit)});
+});
+router.patch("/exceptions/:id/decision",permit("owner","admin","policy_owner","approver"),async(req:AuthRequest,res)=>{
+ const p=req.principal!,exceptionId=id.parse(req.params.id),v=z.object({decision:z.enum(["approved","rejected"]),decisionNote:z.string().trim().min(5).max(2000)}).strict().parse(req.body);
+ const item=await PolicyException.findOne({_id:exceptionId,organizationId:p.organizationId,status:"pending"});
+ if(!item)return res.status(404).json({error:{code:"EXCEPTION_NOT_PENDING",message:"Pending exception request not found"}});
+ if(String(item.requesterId)===p.userId)return res.status(403).json({error:{code:"SELF_REVIEW_NOT_ALLOWED",message:"You cannot decide your own exception request"}});
+ if(item.requestedUntil.getTime()<=Date.now())return res.status(409).json({error:{code:"EXCEPTION_PERIOD_ELAPSED",message:"The requested exception period has already elapsed"}});
+ item.status=v.decision;item.reviewerId=new mongoose.Types.ObjectId(p.userId);item.decisionNote=v.decisionNote;item.decidedAt=new Date();await item.save();
+ await audit(p,"policy.exception_decided","policy_exception",String(item._id),{decision:v.decision,requesterId:String(item.requesterId),policyId:String(item.policyId)});
+ return res.json(item);
+});
+router.patch("/exceptions/:id/revoke",async(req:AuthRequest,res)=>{
+ const p=req.principal!,exceptionId=id.parse(req.params.id),v=z.object({note:z.string().trim().min(5).max(1000)}).strict().parse(req.body);
+ const item=await PolicyException.findOne({_id:exceptionId,organizationId:p.organizationId,status:{$in:["pending","approved"]}});
+ if(!item)return res.status(404).json({error:{code:"EXCEPTION_NOT_ACTIVE",message:"Active exception request not found"}});
+ const privileged=["owner","admin","policy_owner"].includes(p.role);
+ if(item.status==="approved"&&!privileged)return res.status(403).json({error:{code:"FORBIDDEN",message:"Only workspace policy administrators can revoke an approved exception"}});
+ if(item.status==="pending"&&String(item.requesterId)!==p.userId&&!privileged)return res.status(403).json({error:{code:"FORBIDDEN",message:"Only the requester or a workspace policy administrator can withdraw a pending request"}});
+ item.status="revoked";item.revokedAt=new Date();item.revocationNote=v.note;await item.save();
+ await audit(p,"policy.exception_revoked","policy_exception",String(item._id),{previousStatus:item.status,policyId:String(item.policyId)});
+ return res.json(item);
+});
+router.get("/exceptions.csv",permit("owner","admin","policy_owner","viewer"),async(req:AuthRequest,res)=>{
+ const items=await PolicyException.find({organizationId:req.principal!.organizationId}).sort({createdAt:-1}).limit(5000).lean();
+ const cell=(value:unknown)=>'"'+String(value??"").replace(/"/g,'""')+'"';
+ const rows=[["Policy ID","Version ID","Requester ID","Reason","Justification","Compensating controls","Requested until","Status","Reviewer ID","Decision note","Created at"],...items.map(x=>[x.policyId,x.versionId,x.requesterId,x.reason,x.justification,x.compensatingControls,x.requestedUntil,x.status,x.reviewerId,x.decisionNote,x.createdAt])];
+ res.setHeader("Content-Type","text/csv; charset=utf-8");res.setHeader("Content-Disposition",'attachment; filename="policyflow-exceptions.csv"');
+ return res.send("\uFEFF"+rows.map(row=>row.map(cell).join(",")).join("\r\n"));
+});
 router.get("/audit",permit("owner","admin"),async(req:AuthRequest,res)=>{const p=req.principal!,page=Math.max(1,Number(req.query.page)||1),[items,total]=await Promise.all([Audit.find({organizationId:p.organizationId}).sort({createdAt:-1}).skip((page-1)*25).limit(25).lean(),Audit.countDocuments({organizationId:p.organizationId})]);return res.json({items,page,total,pages:Math.ceil(total/25)});});
 
 router.get("/reports/overview",permit("owner","admin","policy_owner","viewer"),async(req:AuthRequest,res)=>{
