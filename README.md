@@ -46,3 +46,4 @@ PolicyFlow helps organizations manage internal policies through controlled versi
 - Tenant-scoped audit trail CSV export with bounded results.
 - Member administration and audit export controls in the workspace UI.
 - Regression coverage for unauthenticated administration and audit export access.
+\n\n## Milestone 5 — Policy exceptions & waivers\n- Tenant-scoped, time-bound exception requests tied to a published policy version.\n- Required business justification, reason classification and compensating controls.\n- Independent approval/rejection; requesters cannot approve their own requests.\n- Requester withdrawal and privileged revocation with append-only audit events.\n- Bounded, paginated register and administrator CSV export; no client-supplied tenant identifiers.\n- Exceptions are governance records, not automatic policy overrides or legal waivers.\n
