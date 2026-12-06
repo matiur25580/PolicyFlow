@@ -58,4 +58,39 @@ router.post("/policies/:id/reviews",permit("owner","admin","policy_owner"),async
 router.patch("/reviews/:id/complete",permit("owner","admin","policy_owner"),async(req:AuthRequest,res)=>{const p=req.principal!,v=z.object({outcome:z.enum(["retain","revise","retire"]),notes:z.string().max(2000).default("")}).strict().parse(req.body),review=await Review.findOneAndUpdate({_id:id.parse(req.params.id),organizationId:p.organizationId,status:"scheduled"},{$set:{status:"completed",outcome:v.outcome,notes:v.notes,reviewedBy:p.userId,completedAt:new Date()}},{new:true});if(!review)return res.status(404).json({error:{code:"REVIEW_NOT_SCHEDULED",message:"Scheduled review not found"}});if(v.outcome==="retire")await Policy.updateOne({_id:review.policyId,organizationId:p.organizationId},{$set:{status:"archived"}});await audit(p,"policy.review_completed","review",String(review._id),{outcome:v.outcome});return res.json(review);});
 router.post("/policies/:id/evidence",permit("owner","admin","policy_owner","approver"),async(req:AuthRequest,res)=>{const p=req.principal!,policyId=id.parse(req.params.id),v=z.object({versionId:id.nullable().optional(),fileName:z.string().trim().min(1).max(180),mediaType:z.string().trim().min(3).max(120),referenceUrl:z.string().url().max(2048),sha256:z.string().regex(/^[a-f0-9]{64}$/i).optional(),note:z.string().max(1200).default("")}).strict().refine(x=>{try{const u=new URL(x.referenceUrl);return u.protocol==="https:"&&!u.username&&!u.password;}catch{return false;}},{message:"Evidence references must be HTTPS URLs"}).parse(req.body);if(!await Policy.exists({_id:policyId,organizationId:p.organizationId}))return res.status(404).json({error:{code:"POLICY_NOT_FOUND",message:"Policy not found"}});if(v.versionId&&!await Version.exists({_id:v.versionId,organizationId:p.organizationId,policyId}))return res.status(400).json({error:{code:"INVALID_VERSION",message:"Version does not belong to this policy"}});const e=await Evidence.create({...v,organizationId:p.organizationId,policyId,versionId:v.versionId||null,createdBy:p.userId});await audit(p,"policy.evidence_added","evidence",String(e._id));return res.status(201).json(e);});
 router.get("/audit",permit("owner","admin"),async(req:AuthRequest,res)=>{const p=req.principal!,page=Math.max(1,Number(req.query.page)||1),[items,total]=await Promise.all([Audit.find({organizationId:p.organizationId}).sort({createdAt:-1}).skip((page-1)*25).limit(25).lean(),Audit.countDocuments({organizationId:p.organizationId})]);return res.json({items,page,total,pages:Math.ceil(total/25)});});
-export const policyFlowRouter=router;
+
+router.get("/reports/overview",permit("owner","admin","policy_owner","viewer"),async(req:AuthRequest,res)=>{
+ const organizationId=new mongoose.Types.ObjectId(req.principal!.organizationId),now=new Date(),horizon=new Date(now.getTime()+30*86400000);
+ const [statusBreakdown,campaigns,reviews]=await Promise.all([
+  Policy.aggregate([{$match:{organizationId}},{$group:{_id:"$status",count:{$sum:1}}},{$sort:{_id:1}}]),
+  Campaign.find({organizationId,status:"active"}).sort({dueAt:1}).limit(50).lean(),
+  Review.find({organizationId,status:"scheduled",dueAt:{$gte:now,$lte:horizon}}).sort({dueAt:1}).limit(100).lean()
+ ]);
+ const campaignProgress=await Promise.all(campaigns.map(async c=>{
+  const [acknowledged,total]=await Promise.all([
+   Acknowledgement.countDocuments({organizationId,campaignId:c._id}),
+   Membership.countDocuments({organizationId,status:"active",...(c.targetTeam?{team:c.targetTeam}:{})})
+  ]);
+  return {id:String(c._id),title:c.title,targetTeam:c.targetTeam||"All teams",dueAt:c.dueAt,acknowledged,total,pending:Math.max(0,total-acknowledged),completionPercent:total?Math.round(acknowledged/total*100):100};
+ }));
+ const policyIds=[...new Set(reviews.map(r=>String(r.policyId)))];
+ const policies=await Policy.find({organizationId,_id:{$in:policyIds}}).select("title slug").lean();
+ const titles=new Map(policies.map(p=>[String(p._id),p.title]));
+ const reviewForecast=reviews.map(r=>({id:String(r._id),policyId:String(r.policyId),policyTitle:titles.get(String(r.policyId))||"Policy",dueAt:r.dueAt,notes:r.notes}));
+ const [totalPolicies,publishedPolicies,overdueReviews,openApprovals]=await Promise.all([
+  Policy.countDocuments({organizationId}),
+  Policy.countDocuments({organizationId,status:"published"}),
+  Review.countDocuments({organizationId,status:"scheduled",dueAt:{$lt:now}}),
+  Workflow.countDocuments({organizationId,status:"pending"})
+ ]);
+ return res.json({generatedAt:now,windowDays:30,summary:{totalPolicies,publishedPolicies,openApprovals,overdueReviews},statusBreakdown:statusBreakdown.map(x=>({status:x._id,count:x.count})),campaignProgress,reviewForecast});
+});
+router.get("/reports/policies.csv",permit("owner","admin","policy_owner","viewer"),async(req:AuthRequest,res)=>{
+ const organizationId=req.principal!.organizationId,items=await Policy.find({organizationId}).sort({updatedAt:-1}).limit(5000).lean();
+ const cell=(value:unknown)=>{const raw=value==null?"":value instanceof Date?value.toISOString():String(value);return '"'+raw.replace(/"/g,'""')+'"';};
+ const rows=[["Title","Slug","Category","Owner team","Status","Effective at","Next review at","Updated at"],...items.map(p=>[p.title,p.slug,p.category,p.ownerTeam,p.status,p.effectiveAt,p.nextReviewAt,p.updatedAt])];
+ res.setHeader("Content-Type","text/csv; charset=utf-8");
+ res.setHeader("Content-Disposition",'attachment; filename="policyflow-policy-register.csv"');
+ return res.send("\uFEFF"+rows.map(row=>row.map(cell).join(",")).join("\r\n"));
+});
+\nexport const policyFlowRouter=router;
