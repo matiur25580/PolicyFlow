@@ -2,26 +2,32 @@
 
 Enterprise policy governance and accountability platform.
 
-PolicyFlow helps organizations manage internal policies through controlled versions, accountable ownership, approval workflows, employee acknowledgements, scheduled reviews and evidence references.
+PolicyFlow helps organizations manage internal policies through controlled versions, accountable ownership, sequential approvals, employee acknowledgements, scheduled reviews and evidence references.
 
 ## Technology
 - React, TypeScript and Vite
 - Node.js, Express and TypeScript
 - MongoDB and Mongoose
-- Zod configuration validation, Pino structured logging, Helmet and explicit CORS
+- Zod validation, Pino structured logging, Helmet and explicit CORS
+- Scrypt password hashing, signed access tokens and rotating opaque refresh sessions
 - Vitest and Supertest
 - Docker Compose and GitHub Actions
 
 ## Getting started
-1. Copy `.env.example` to `.env` and adjust values.
+1. Copy `.env.example` to `.env`; set a random `JWT_SECRET` (at least 32 characters) for production.
 2. Start MongoDB locally or run `docker compose up --build`.
-3. Install dependencies with `npm install`.
+3. Run `npm install`.
 4. Run `npm run dev` to start the API and web workspaces.
 
-API liveness: `GET /api/health/live`; readiness: `GET /api/health/ready`.
-
 ## Milestones
-- **Milestone 1 — Engineering foundation:** monorepo, validated configuration, secure API baseline, frontend shell, tests, Docker and CI.
-- **Milestone 2 — Policy governance:** tenant-scoped policy library, version history, approval chains, acknowledgement campaigns, review schedules, evidence metadata and audit history.
+- **Milestone 1:** MERN TypeScript foundation, secure API baseline, responsive policy workspace, tests, Docker and CI.
+- **Milestone 2:** tenant-scoped policy library, version history, sequential approval chains, acknowledgement campaigns, review schedules, evidence references and audit history.
 
-PolicyFlow supports internal governance workflows; it is not legal advice or a regulatory compliance certification service.
+## Security and scope boundaries
+- Tenant IDs are derived from authenticated membership, never trusted from client request bodies.
+- Approval decisions are bound to the assigned approver and proceed sequentially.
+- A policy can only be published after every configured approval step succeeds.
+- Acknowledgement records are unique per campaign and employee.
+- Evidence references are HTTPS metadata only; no file upload is implemented.
+- PolicyFlow is an internal governance workflow, not legal advice or a compliance certification.
+- Frontend tokens use sessionStorage; production should use Secure, HttpOnly, SameSite refresh cookies with CSRF protections.

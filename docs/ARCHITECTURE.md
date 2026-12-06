@@ -16,3 +16,15 @@
 
 ## Product boundaries
 The foundation does not contain policy records, approval workflows, employee acknowledgement, evidence uploads or compliance certification. Those are introduced in Milestone 2.
+
+
+## Milestone 2 policy domain
+- **PolicyRecord:** tenant-scoped policy metadata, accountable owner, lifecycle status and published version pointer.
+- **PolicyVersion:** immutable revision content, sequence number, change summary and approval/publication state.
+- **ApprovalWorkflow / ApprovalStep:** ordered approval chain with user-bound decisions and a sequential queue.
+- **AcknowledgementCampaign / Acknowledgement:** published-version attestation campaign and unique per-user acknowledgement records.
+- **PolicyReviewSchedule:** scheduled retain/revise/retire review with outcome and reviewer metadata.
+- **PolicyEvidenceReference:** HTTPS-only evidence metadata and optional SHA-256 reference.
+- **AuditEvent:** append-only application audit history.
+
+Policy and version identifiers are validated within the authenticated organization. Campaign acknowledgements require active membership and audience match. No upload or legal compliance certification is implemented.
