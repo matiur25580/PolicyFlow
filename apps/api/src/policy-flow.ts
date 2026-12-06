@@ -41,6 +41,23 @@ router.post("/auth/logout",async(req,res)=>{const v=z.string().min(32).safeParse
 router.use(auth);
 router.get("/auth/me",async(req:AuthRequest,res)=>{const p=req.principal!,[user,organization]=await Promise.all([User.findById(p.userId).select("name email").lean(),Organization.findById(p.organizationId).select("name").lean()]);return res.json({user,organization,role:p.role});});
 router.get("/members",async(req:AuthRequest,res)=>{const p=req.principal!,members=await Membership.find({organizationId:p.organizationId,status:"active"}).lean(),items=[];for(const m of members){const user=await User.findById(m.userId).select("name email").lean() as any;if(user)items.push({id:String(m.userId),name:user.name,email:user.email,role:m.role,team:m.team||""});}return res.json({items});});
+
+router.patch("/members/:id",permit("owner","admin"),async(req:AuthRequest,res)=>{
+ const p=req.principal!,memberId=id.parse(req.params.id),v=z.object({role:z.enum(roles),team:z.string().trim().max(120).default(""),status:z.enum(["active","suspended"]).default("active")}).strict().parse(req.body);
+ const target=await Membership.findOne({organizationId:p.organizationId,userId:memberId});
+ if(!target)return res.status(404).json({error:{code:"MEMBER_NOT_FOUND",message:"Workspace member not found"}});
+ if(String(target.userId)===p.userId)return res.status(409).json({error:{code:"SELF_MEMBERSHIP_CHANGE",message:"You cannot change your own workspace membership"}});
+ if(target.role==="owner"&&p.role!=="owner")return res.status(403).json({error:{code:"OWNER_MANAGEMENT_REQUIRED",message:"Only an owner can change another owner's membership"}});
+ if(v.role==="owner"&&p.role!=="owner")return res.status(403).json({error:{code:"OWNER_GRANT_REQUIRED",message:"Only an owner can grant owner access"}});
+ if(target.role==="owner"&&(v.role!=="owner"||v.status!=="active")){
+  const owners=await Membership.countDocuments({organizationId:p.organizationId,role:"owner",status:"active"});
+  if(owners<=1)return res.status(409).json({error:{code:"LAST_OWNER_REQUIRED",message:"A workspace must retain at least one active owner"}});
+ }
+ target.role=v.role;target.team=v.team;target.status=v.status;await target.save();
+ await audit(p,"workspace.member_updated","membership",String(memberId),{role:v.role,team:v.team,status:v.status});
+ return res.json({id:String(target.userId),role:target.role,team:target.team,status:target.status});
+});
+
 router.get("/dashboard",async(req:AuthRequest,res)=>{const organizationId=req.principal!.organizationId,[policies,published,pending,campaigns,overdue]=await Promise.all([Policy.countDocuments({organizationId}),Policy.countDocuments({organizationId,status:"published"}),Workflow.countDocuments({organizationId,status:"pending"}),Campaign.countDocuments({organizationId,status:"active"}),Review.countDocuments({organizationId,status:"scheduled",dueAt:{$lt:new Date()}})]);return res.json({metrics:{policies,published,pendingApprovals:pending,activeCampaigns:campaigns,overdueReviews:overdue}});});
 router.get("/policies",async(req:AuthRequest,res)=>{const p=req.principal!,filter:Record<string,unknown>={organizationId:p.organizationId};if(["draft","in_review","approved","published","rejected","archived"].includes(String(req.query.status)))filter.status=req.query.status;if(typeof req.query.search==="string"&&req.query.search.trim())filter.title={$regex:req.query.search.trim().slice(0,80),$options:"i"};const items=await Policy.find(filter).sort({updatedAt:-1}).limit(100).lean();return res.json({items});});
 router.post("/policies",permit("owner","admin","policy_owner"),async(req:AuthRequest,res)=>{const p=req.principal!,v=z.object({title:z.string().trim().min(3).max(180),slug:z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/).max(100),summary:z.string().max(2000).default(""),category:z.string().trim().min(2).max(100),ownerTeam:z.string().trim().min(2).max(120)}).strict().parse(req.body),policy=await Policy.create({...v,organizationId:p.organizationId,ownerUserId:p.userId,createdBy:p.userId});await audit(p,"policy.created","policy",String(policy._id));return res.status(201).json(policy);});
@@ -91,6 +108,21 @@ router.get("/reports/policies.csv",permit("owner","admin","policy_owner","viewer
  const rows=[["Title","Slug","Category","Owner team","Status","Effective at","Next review at","Updated at"],...items.map(p=>[p.title,p.slug,p.category,p.ownerTeam,p.status,p.effectiveAt,p.nextReviewAt,p.updatedAt])];
  res.setHeader("Content-Type","text/csv; charset=utf-8");
  res.setHeader("Content-Disposition",'attachment; filename="policyflow-policy-register.csv"');
+ return res.send("\uFEFF"+rows.map(row=>row.map(cell).join(",")).join("\r\n"));
+});
+
+
+router.get("/audit.csv",permit("owner","admin"),async(req:AuthRequest,res)=>{
+ const filter:Record<string,unknown>={organizationId:req.principal!.organizationId};
+ if(typeof req.query.action==="string"&&req.query.action.length<=100)filter.action=req.query.action;
+ if(typeof req.query.entityType==="string"&&req.query.entityType.length<=100)filter.entityType=req.query.entityType;
+ const from=typeof req.query.from==="string"?new Date(req.query.from):null,to=typeof req.query.to==="string"?new Date(req.query.to):null;
+ if((from&&!Number.isNaN(from.getTime()))||(to&&!Number.isNaN(to.getTime())))filter.createdAt={...(from&&!Number.isNaN(from.getTime())?{$gte:from}:{}),...(to&&!Number.isNaN(to.getTime())?{$lte:to}:{})};
+ const items=await Audit.find(filter).sort({createdAt:-1}).limit(5000).lean();
+ const cell=(value:unknown)=>'"'+String(value??"").replace(/"/g,'""')+'"';
+ const rows=[["Timestamp","Actor ID","Action","Entity type","Entity ID","Metadata"],...items.map(e=>[e.createdAt,e.actorId,e.action,e.entityType,e.entityId,JSON.stringify(e.metadata||{})])];
+ res.setHeader("Content-Type","text/csv; charset=utf-8");
+ res.setHeader("Content-Disposition",'attachment; filename="policyflow-audit-trail.csv"');
  return res.send("\uFEFF"+rows.map(row=>row.map(cell).join(",")).join("\r\n"));
 });
 
