@@ -202,6 +202,8 @@ router.get("/findings.csv",permit("owner","admin","policy_owner"),async(req:Auth
 
 router.post("/policies/:id/control-mappings",permit("owner","admin","policy_owner"),async(req:AuthRequest,res)=>{
  const p=req.principal!,policyId=id.parse(req.params.id),v=z.object({framework:z.enum(["ISO_27001_2022","NIST_CSF_2_0","SOC_2","HIPAA","GDPR","CIS_CONTROLS_V8","CUSTOM"]),frameworkLabel:z.string().trim().min(2).max(120),controlReference:z.string().trim().min(1).max(100),controlTitle:z.string().trim().min(3).max(180),mappingType:z.enum(["primary","supporting"]).default("primary"),coverageStatus:z.enum(["mapped","needs_review","not_applicable"]).default("needs_review"),rationale:z.string().trim().min(10).max(2500),ownerId:id.optional(),evidenceReferenceIds:z.array(id).max(30).default([])}).strict().parse(req.body);
+ const canonicalLabels:Record<string,string>={ISO_27001_2022:"ISO/IEC 27001:2022",NIST_CSF_2_0:"NIST Cybersecurity Framework 2.0",SOC_2:"SOC 2 Trust Services Criteria",HIPAA:"HIPAA Security Rule",GDPR:"General Data Protection Regulation",CIS_CONTROLS_V8:"CIS Critical Security Controls v8"};
+ if(v.framework!=="CUSTOM"&&v.frameworkLabel!==canonicalLabels[v.framework])return res.status(400).json({error:{code:"INVALID_FRAMEWORK_LABEL",message:"Framework label must match the selected framework"}});
  if(!await Policy.exists({_id:policyId,organizationId:p.organizationId}))return res.status(404).json({error:{code:"POLICY_NOT_FOUND",message:"Policy not found in this workspace"}});
  const ownerId=v.ownerId||p.userId;
  if(!await Membership.exists({organizationId:p.organizationId,userId:ownerId,status:"active"}))return res.status(400).json({error:{code:"INVALID_MAPPING_OWNER",message:"Mapping owner must be an active workspace member"}});
