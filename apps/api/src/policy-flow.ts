@@ -21,6 +21,7 @@ const Acknowledgement=model("PolicyAcknowledgement",new Schema({organizationId:{
 const Review=model("PolicyReviewSchedule",new Schema({organizationId:{type:Schema.Types.ObjectId,required:true,index:true},policyId:{type:Schema.Types.ObjectId,required:true,index:true},dueAt:{type:Date,required:true},status:{type:String,enum:["scheduled","completed","cancelled"],default:"scheduled"},outcome:{type:String,enum:["retain","revise","retire"],default:null},notes:{type:String,maxlength:2000,default:""},reviewedBy:{type:Schema.Types.ObjectId,default:null},completedAt:Date,createdBy:{type:Schema.Types.ObjectId,required:true}},{timestamps:true}).index({organizationId:1,status:1,dueAt:1}));
 const Evidence=model("PolicyEvidenceReference",new Schema({organizationId:{type:Schema.Types.ObjectId,required:true,index:true},policyId:{type:Schema.Types.ObjectId,required:true,index:true},versionId:{type:Schema.Types.ObjectId,default:null},fileName:{type:String,required:true,maxlength:180},mediaType:{type:String,required:true,maxlength:120},referenceUrl:{type:String,required:true,maxlength:2048},sha256:{type:String,match:/^[a-f0-9]{64}$/i},note:{type:String,maxlength:1200,default:""},createdBy:{type:Schema.Types.ObjectId,required:true}},{timestamps:true}));
 const PolicyException=model("PolicyExceptionRequest",new Schema({organizationId:{type:Schema.Types.ObjectId,required:true,index:true},policyId:{type:Schema.Types.ObjectId,required:true,index:true},versionId:{type:Schema.Types.ObjectId,required:true},requesterId:{type:Schema.Types.ObjectId,required:true,index:true},reason:{type:String,enum:["regulatory","operational","technical","business_continuity","other"],required:true},justification:{type:String,required:true,maxlength:3000},compensatingControls:{type:String,required:true,maxlength:3000},requestedUntil:{type:Date,required:true},status:{type:String,enum:["pending","approved","rejected","revoked"],default:"pending"},reviewerId:{type:Schema.Types.ObjectId,default:null},decisionNote:{type:String,maxlength:2000,default:""},decidedAt:Date,revokedAt:Date,revocationNote:{type:String,maxlength:1000,default:""}},{timestamps:true}).index({organizationId:1,status:1,createdAt:-1}).index({organizationId:1,requesterId:1,createdAt:-1}).index({organizationId:1,policyId:1,createdAt:-1}));
+const Finding=model("PolicyGovernanceFinding",new Schema({organizationId:{type:Schema.Types.ObjectId,required:true,index:true},policyId:{type:Schema.Types.ObjectId,required:true,index:true},versionId:{type:Schema.Types.ObjectId,default:null},reportedBy:{type:Schema.Types.ObjectId,required:true,index:true},assignedTo:{type:Schema.Types.ObjectId,required:true,index:true},title:{type:String,required:true,trim:true,maxlength:180},category:{type:String,enum:["control_gap","documentation","access","training","process","technical","other"],required:true},severity:{type:String,enum:["low","medium","high","critical"],required:true},description:{type:String,required:true,maxlength:4000},remediationPlan:{type:String,required:true,maxlength:3000},dueAt:{type:Date,required:true},status:{type:String,enum:["open","in_progress","risk_accepted","resolved","closed"],default:"open"},riskAcceptanceNote:{type:String,maxlength:2000,default:""},resolutionNote:{type:String,maxlength:2000,default:""},resolutionEvidenceUrl:{type:String,maxlength:2048,default:""},resolvedBy:Schema.Types.ObjectId,resolvedAt:Date,closedBy:Schema.Types.ObjectId,closedAt:Date,reopenedNote:{type:String,maxlength:1000,default:""}},{timestamps:true}).index({organizationId:1,status:1,severity:1,dueAt:1}).index({organizationId:1,assignedTo:1,status:1}).index({organizationId:1,policyId:1,createdAt:-1}));
 const Audit=model("PolicyAuditEvent",new Schema({organizationId:{type:Schema.Types.ObjectId,required:true,index:true},actorId:{type:Schema.Types.ObjectId,required:true},action:{type:String,required:true},entityType:{type:String,required:true},entityId:{type:String,required:true},metadata:{type:Schema.Types.Mixed,default:{}}},{timestamps:true}));
 const email=z.string().email().max(254).transform(v=>v.toLowerCase()),id=z.string().regex(/^[a-f\d]{24}$/i);
 const register=z.object({name:z.string().trim().min(2).max(100),email,password:z.string().min(12).max(128),organizationName:z.string().trim().min(2).max(120)}).strict();
@@ -129,6 +130,72 @@ router.get("/exceptions.csv",permit("owner","admin","policy_owner"),async(req:Au
  const cell=(value:unknown)=>'"'+String(value??"").replace(/"/g,'""')+'"';
  const rows=[["Policy ID","Version ID","Requester ID","Reason","Justification","Compensating controls","Requested until","Status","Reviewer ID","Decision note","Created at"],...items.map(x=>[x.policyId,x.versionId,x.requesterId,x.reason,x.justification,x.compensatingControls,x.requestedUntil,x.status,x.reviewerId,x.decisionNote,x.createdAt])];
  res.setHeader("Content-Type","text/csv; charset=utf-8");res.setHeader("Content-Disposition",'attachment; filename="policyflow-exceptions.csv"');
+ return res.send("\uFEFF"+rows.map(row=>row.map(cell).join(",")).join("\r\n"));
+});
+
+router.post("/policies/:id/findings",permit("owner","admin","policy_owner","approver","employee"),async(req:AuthRequest,res)=>{
+ const p=req.principal!,policyId=id.parse(req.params.id),v=z.object({versionId:id.nullable().optional(),assignedTo:id.optional(),title:z.string().trim().min(4).max(180),category:z.enum(["control_gap","documentation","access","training","process","technical","other"]),severity:z.enum(["low","medium","high","critical"]),description:z.string().trim().min(20).max(4000),remediationPlan:z.string().trim().min(10).max(3000),dueAt:z.coerce.date()}).strict().parse(req.body);
+ const policy=await Policy.findOne({_id:policyId,organizationId:p.organizationId}).select("_id").lean();
+ if(!policy)return res.status(404).json({error:{code:"POLICY_NOT_FOUND",message:"Policy not found in this workspace"}});
+ if(v.versionId&&!await Version.exists({_id:v.versionId,organizationId:p.organizationId,policyId}))return res.status(400).json({error:{code:"INVALID_POLICY_VERSION",message:"Version does not belong to this policy"}});
+ if(v.dueAt.getTime()<new Date(new Date().toDateString()).getTime())return res.status(400).json({error:{code:"INVALID_DUE_DATE",message:"Remediation due date cannot be in the past"}});
+ const assignedTo=v.assignedTo||p.userId;
+ if(assignedTo!==p.userId&&!["owner","admin","policy_owner"].includes(p.role))return res.status(403).json({error:{code:"ASSIGNMENT_FORBIDDEN",message:"Only policy administrators may assign findings to another member"}});
+ if(!await Membership.exists({organizationId:p.organizationId,userId:assignedTo,status:"active"}))return res.status(400).json({error:{code:"INVALID_ASSIGNEE",message:"Assignee must be an active workspace member"}});
+ const item=await Finding.create({...v,organizationId:p.organizationId,policyId,reportedBy:p.userId,assignedTo,status:"open"});
+ await audit(p,"policy.finding_reported","policy_finding",String(item._id),{policyId:String(policyId),severity:v.severity,assignedTo});
+ return res.status(201).json(item);
+});
+router.get("/findings",async(req:AuthRequest,res)=>{
+ const p=req.principal!,page=Math.max(1,Math.floor(Number(req.query.page)||1)),limit=Math.min(100,Math.max(1,Math.floor(Number(req.query.limit)||25))),filter:Record<string,unknown>={organizationId:p.organizationId};
+ if(!["owner","admin","policy_owner","approver"].includes(p.role))filter.$or=[{reportedBy:p.userId},{assignedTo:p.userId}];
+ if(["open","in_progress","risk_accepted","resolved","closed"].includes(String(req.query.status)))filter.status=req.query.status;
+ if(["low","medium","high","critical"].includes(String(req.query.severity)))filter.severity=req.query.severity;
+ if(typeof req.query.policyId==="string"&&/^[a-f\d]{24}$/i.test(req.query.policyId))filter.policyId=req.query.policyId;
+ const [items,total]=await Promise.all([Finding.find(filter).sort({severity:-1,dueAt:1,createdAt:-1}).skip((page-1)*limit).limit(limit).lean(),Finding.countDocuments(filter)]);
+ const results=[];
+ for(const item of items){const [policy,assignee]=await Promise.all([Policy.findOne({_id:item.policyId,organizationId:p.organizationId}).select("title slug").lean() as any,User.findById(item.assignedTo).select("name email").lean() as any]);const reporter=await User.findById(item.reportedBy).select("name").lean() as any;results.push({...item,policyTitle:policy?.title||"Policy",assigneeName:assignee?.name||"Workspace member",reporterName:reporter?.name||"Workspace member",overdue:item.status!=="closed"&&item.status!=="resolved"&&item.dueAt.getTime()<Date.now()});}
+ return res.json({items:results,page,limit,total,pages:Math.ceil(total/limit)});
+});
+router.patch("/findings/:id/assign",permit("owner","admin","policy_owner"),async(req:AuthRequest,res)=>{
+ const p=req.principal!,findingId=id.parse(req.params.id),v=z.object({assignedTo:id}).strict().parse(req.body);
+ if(!await Membership.exists({organizationId:p.organizationId,userId:v.assignedTo,status:"active"}))return res.status(400).json({error:{code:"INVALID_ASSIGNEE",message:"Assignee must be an active workspace member"}});
+ const item=await Finding.findOneAndUpdate({_id:findingId,organizationId:p.organizationId,status:{$in:["open","in_progress"]}},{$set:{assignedTo:v.assignedTo}},{new:true});
+ if(!item)return res.status(404).json({error:{code:"FINDING_NOT_ASSIGNABLE",message:"Open or in-progress finding not found"}});
+ await audit(p,"policy.finding_assigned","policy_finding",String(item._id),{assignedTo:v.assignedTo});
+ return res.json(item);
+});
+router.patch("/findings/:id/action",async(req:AuthRequest,res)=>{
+ const p=req.principal!,findingId=id.parse(req.params.id),v=z.object({action:z.enum(["start","accept_risk","resolve","close","reopen"]),note:z.string().trim().max(2000).optional(),evidenceUrl:z.string().url().max(2048).optional()}).strict().parse(req.body);
+ const item=await Finding.findOne({_id:findingId,organizationId:p.organizationId});
+ if(!item)return res.status(404).json({error:{code:"FINDING_NOT_FOUND",message:"Finding not found"}});
+ const privileged=["owner","admin","policy_owner"].includes(p.role),assignee=String(item.assignedTo)===p.userId;
+ if(v.action==="start"){
+  if(item.status!=="open"||(!assignee&&!privileged))return res.status(403).json({error:{code:"FINDING_ACTION_FORBIDDEN",message:"Only the assigned owner or a policy administrator can start an open finding"}});
+  item.status="in_progress";
+ }else if(v.action==="accept_risk"){
+  if(!privileged||!["open","in_progress"].includes(item.status)||!v.note||v.note.length<10)return res.status(403).json({error:{code:"RISK_ACCEPTANCE_FORBIDDEN",message:"A policy administrator must provide a documented risk-acceptance rationale"}});
+  item.status="risk_accepted";item.riskAcceptanceNote=v.note;
+ }else if(v.action==="resolve"){
+  if(!assignee&&!privileged)return res.status(403).json({error:{code:"FINDING_ACTION_FORBIDDEN",message:"Only the assigned owner or a policy administrator can resolve this finding"}});
+  if(item.status!=="in_progress"||!v.note||v.note.length<10||!v.evidenceUrl)return res.status(400).json({error:{code:"RESOLUTION_EVIDENCE_REQUIRED",message:"Resolution requires an in-progress finding, a note and an HTTPS evidence URL"}});
+  try{const u=new URL(v.evidenceUrl);if(u.protocol!=="https:"||u.username||u.password)throw new Error("invalid");}catch{return res.status(400).json({error:{code:"INVALID_EVIDENCE_URL",message:"Resolution evidence must be a valid HTTPS URL"}});}
+  item.status="resolved";item.resolutionNote=v.note;item.resolutionEvidenceUrl=v.evidenceUrl;item.resolvedBy=new mongoose.Types.ObjectId(p.userId);item.resolvedAt=new Date();
+ }else if(v.action==="close"){
+  if(!privileged||item.status!=="resolved")return res.status(403).json({error:{code:"FINDING_CLOSE_FORBIDDEN",message:"Only a policy administrator can close a resolved finding"}});
+  item.status="closed";item.closedBy=new mongoose.Types.ObjectId(p.userId);item.closedAt=new Date();
+ }else{
+  if(!privileged||!["resolved","risk_accepted"].includes(item.status)||!v.note||v.note.length<5)return res.status(403).json({error:{code:"FINDING_REOPEN_FORBIDDEN",message:"A policy administrator must provide a reason to reopen a resolved or risk-accepted finding"}});
+  item.status="open";item.reopenedNote=v.note;item.resolutionNote="";item.resolutionEvidenceUrl="";item.resolvedBy=undefined;item.resolvedAt=undefined;item.riskAcceptanceNote="";
+ }
+ await item.save();await audit(p,"policy.finding_"+v.action,"policy_finding",String(item._id),{previousStatus:({start:"open",accept_risk:"open_or_in_progress",resolve:"in_progress",close:"resolved",reopen:"resolved_or_risk_accepted"} as Record<string,string>)[v.action],status:item.status,note:v.note||""});
+ return res.json(item);
+});
+router.get("/findings.csv",permit("owner","admin","policy_owner"),async(req:AuthRequest,res)=>{
+ const items=await Finding.find({organizationId:req.principal!.organizationId}).sort({createdAt:-1}).limit(5000).lean();
+ const cell=(value:unknown)=>{const raw=String(value??"");const safe=/^[=+@\-\t\r]/.test(raw)?"'"+raw:raw;return '"'+safe.replace(/"/g,'""')+'"';};
+ const rows=[["Finding ID","Policy ID","Title","Category","Severity","Status","Reporter ID","Assignee ID","Due at","Description","Remediation plan","Resolution note","Evidence URL","Created at"],...items.map(x=>[x._id,x.policyId,x.title,x.category,x.severity,x.status,x.reportedBy,x.assignedTo,x.dueAt,x.description,x.remediationPlan,x.resolutionNote,x.resolutionEvidenceUrl,x.createdAt])];
+ res.setHeader("Content-Type","text/csv; charset=utf-8");res.setHeader("Content-Disposition",'attachment; filename="policyflow-findings.csv"');
  return res.send("\uFEFF"+rows.map(row=>row.map(cell).join(",")).join("\r\n"));
 });
 router.get("/audit",permit("owner","admin"),async(req:AuthRequest,res)=>{const p=req.principal!,page=Math.max(1,Number(req.query.page)||1),[items,total]=await Promise.all([Audit.find({organizationId:p.organizationId}).sort({createdAt:-1}).skip((page-1)*25).limit(25).lean(),Audit.countDocuments({organizationId:p.organizationId})]);return res.json({items,page,total,pages:Math.ceil(total/25)});});

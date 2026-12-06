@@ -37,3 +37,11 @@ Policy and version identifiers are validated within the authenticated organizati
 - Requesters may withdraw pending requests; owner/admin/policy-owner roles may revoke active requests.
 - Every request, decision and revocation emits an append-only audit event.
 - The workflow records exceptions for governance visibility; it does not mutate policy text or automatically bypass policy controls.
+
+ 
+## Milestone 6 policy finding and remediation model
+- **PolicyGovernanceFinding:** tenant, policy and optional version references; reporter and active-member assignee; category; severity; description; remediation plan; due date; workflow state; risk-acceptance and resolution evidence metadata.
+- The register is tenant-scoped; employee visibility is restricted to findings they reported or are assigned. Policy administrators and approvers can review the workspace register.
+- Assignments require active workspace membership. Only the assignee or a policy administrator may start and resolve assigned work.
+- Risk acceptance, closure and reopening are restricted to owner/admin/policy-owner roles and emit audit events.
+- Resolution requires a documented note and an HTTPS evidence reference; closure is a separate administrative step.

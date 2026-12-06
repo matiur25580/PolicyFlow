@@ -56,3 +56,12 @@ PolicyFlow helps organizations manage internal policies through controlled versi
 - Requester withdrawal and privileged revocation with append-only audit events.
 - Bounded, paginated register and administrator CSV export; no client-supplied tenant identifiers.
 - Exceptions are governance records, not automatic policy overrides or legal waivers.
+
+ 
+## Milestone 6 — Policy findings & remediation
+- Tenant-scoped findings linked to a policy and optional published/version record.
+- Severity and finding category, reporter, accountable assignee, remediation plan and due date.
+- Workflow for open, in-progress, risk-accepted, resolved and closed findings.
+- Resolution requires a documented note and HTTPS evidence reference; privileged closure and reopening are audited.
+- Role-aware visibility, active-member assignment, paginated register and bounded CSV export.
+- Findings are governance records and do not represent an external compliance certification.
