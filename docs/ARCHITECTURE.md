@@ -28,3 +28,12 @@ The foundation does not contain policy records, approval workflows, employee ack
 - **AuditEvent:** append-only application audit history.
 
 Policy and version identifiers are validated within the authenticated organization. Campaign acknowledgements require active membership and audience match. No upload or legal compliance certification is implemented.
+
+
+## Milestone 5 policy exception workflow
+- **PolicyExceptionRequest:** tenant, policy and immutable published-version references; requester; reason; business justification; compensating controls; requested expiry; decision and revocation metadata.
+- Requests are restricted to published policies and a maximum requested duration of 365 days.
+- Reviewers must have an active workspace role and cannot approve their own requests.
+- Requesters may withdraw pending requests; owner/admin/policy-owner roles may revoke active requests.
+- Every request, decision and revocation emits an append-only audit event.
+- The workflow records exceptions for governance visibility; it does not mutate policy text or automatically bypass policy controls.
