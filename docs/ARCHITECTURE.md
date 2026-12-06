@@ -70,3 +70,14 @@ Policy and version identifiers are validated within the authenticated organizati
 - Revise decisions, ineffective ratings or any criterion needing improvement require a follow-up plan and due date; completion creates a tenant-scoped remediation finding assigned to the policy owner (or reviewer if the owner is no longer active).
 - Effective retain decisions require a future next-review date; retire decisions archive the policy.
 - Review effectiveness reporting is derived from tenant-scoped review records; it is operational governance reporting, not certification.
+
+ 
+## Milestone 10 governance assurance package
+- **PolicyGovernanceAssurancePack** stores a workspace-scoped immutable snapshot, label, creator, generation time, manifest, per-dataset record counts and SHA-256 digest.
+- Export data is queried using the authenticated workspace ObjectId for every tenant-owned collection. Membership profile data is fetched only for members of that workspace.
+- Snapshot datasets: policies, versions, approval workflows and steps, acknowledgement campaigns and acknowledgements, review schedules, evidence-reference metadata, exception requests, findings, control mappings, change-impact plans, workspace membership profiles and audit events.
+- User password hashes, refresh/access tokens and session records are excluded.
+- Only owner/admin roles can create, list or download assurance packs. Downloads are tenant-bound and verify the reconstructed canonical snapshot against the stored SHA-256 digest before returning data.
+- Complete-only limits: at most 10,000 total records, 5,000 per dataset and 10 MiB serialized. Exceeding a limit rejects the export without saving a partial snapshot.
+- The export-created audit event is appended after the snapshot is persisted, so the package's audit dataset is a point-in-time cutoff immediately before its own creation event.
+- Integrity proves that the stored snapshot has not changed relative to its manifest; it does not prove source-system truth, completeness beyond the declared snapshot cutoff, or third-party certification.

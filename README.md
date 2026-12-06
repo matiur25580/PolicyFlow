@@ -92,3 +92,16 @@ PolicyFlow helps organizations manage internal policies through controlled versi
 - Identified improvement needs require a documented plan and due date and automatically create a linked remediation finding.
 - Retained effective policies require a future next-review date; retirement archives the policy.
 - Tenant-scoped effectiveness metrics report review completion, overdue items, outcomes and remediation follow-ups.
+
+ 
+## Milestone 10 — Governance assurance packages
+- Owner/admin-only, point-in-time export of the complete authenticated workspace governance record set.
+- Includes policies, immutable versions, approvals, acknowledgements, reviews, evidence-reference metadata, exceptions, findings, control mappings, change-impact plans, membership records and audit events.
+- Package manifest records the workspace, generating administrator, timestamp, per-dataset counts, byte size and SHA-256 digest.
+- Stored snapshots are immutable at the application schema layer and are re-hashed before every download.
+- Complete exports only: creation is refused above 10,000 total records, 5,000 records in any dataset or 10 MB serialized size.
+- Password hashes, access/refresh tokens and session records are never exported.
+- JSON assurance packages are operational evidence bundles, not a legal opinion, external audit result or compliance certification.
+
+### Project completion
+All ten planned milestones are implemented and merged to `main`. Deployment and production secret configuration remain an operator-owned step; no deployment is performed by this workflow.
