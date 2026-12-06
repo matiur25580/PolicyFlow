@@ -140,6 +140,7 @@ router.post("/policies/:id/findings",permit("owner","admin","policy_owner","appr
  if(v.versionId&&!await Version.exists({_id:v.versionId,organizationId:p.organizationId,policyId}))return res.status(400).json({error:{code:"INVALID_POLICY_VERSION",message:"Version does not belong to this policy"}});
  if(v.dueAt.getTime()<new Date(new Date().toDateString()).getTime())return res.status(400).json({error:{code:"INVALID_DUE_DATE",message:"Remediation due date cannot be in the past"}});
  const assignedTo=v.assignedTo||p.userId;
+ if(assignedTo!==p.userId&&!["owner","admin","policy_owner"].includes(p.role))return res.status(403).json({error:{code:"ASSIGNMENT_FORBIDDEN",message:"Only policy administrators may assign findings to another member"}});
  if(!await Membership.exists({organizationId:p.organizationId,userId:assignedTo,status:"active"}))return res.status(400).json({error:{code:"INVALID_ASSIGNEE",message:"Assignee must be an active workspace member"}});
  const item=await Finding.create({...v,organizationId:p.organizationId,policyId,reportedBy:p.userId,assignedTo,status:"open"});
  await audit(p,"policy.finding_reported","policy_finding",String(item._id),{policyId:String(policyId),severity:v.severity,assignedTo});
