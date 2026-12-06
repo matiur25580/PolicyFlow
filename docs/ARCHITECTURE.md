@@ -61,3 +61,12 @@ Policy and version identifiers are validated within the authenticated organizati
 - Plan owner or policy administrators may progress a plan. Planning requires a communication confirmation note; completion requires a completion note; cancellation is administrator-only with a reason.
 - Read access is tenant-scoped; employee access is limited to plans they own. Summary excludes no records but separately counts overdue open work.
 - This is a coordination register, not an outbound email/training delivery integration.
+
+ 
+## Milestone 9 policy effectiveness review model
+- **PolicyReviewSchedule** now snapshots the published version and assigned active reviewer, due date, five criterion ratings and notes, overall effectiveness, decision, follow-up plan/due date, linked remediation finding, next review date, reviewer and completion timestamp.
+- Scheduling is limited to published policies and their verified current published version. Reviewers must be active workspace members.
+- Only the assigned reviewer or owner/admin/policy-owner may complete a review. Each of the five criteria is required exactly once.
+- Revise decisions, ineffective ratings or any criterion needing improvement require a follow-up plan and due date; completion creates a tenant-scoped remediation finding assigned to the policy owner (or reviewer if the owner is no longer active).
+- Effective retain decisions require a future next-review date; retire decisions archive the policy.
+- Review effectiveness reporting is derived from tenant-scoped review records; it is operational governance reporting, not certification.
