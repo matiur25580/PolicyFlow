@@ -18,6 +18,7 @@ services:
       API_PORT: 4000
       WEB_ORIGIN: http://localhost:8080
       MONGODB_URI: mongodb://mongo:27017/policyflow
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in your .env file}
       LOG_LEVEL: info
     ports:
       - "4000:4000"
