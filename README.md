@@ -74,3 +74,12 @@ PolicyFlow helps organizations manage internal policies through controlled versi
 - Framework-level coverage summaries, paginated register and bounded CSV export.
 - Mapping changes emit append-only audit events; duplicate policy/framework/control mappings are prevented.
 - Coverage percentages are workflow indicators, not certification or audit conclusions.
+
+ 
+## Milestone 8 — Policy change impact & communication planning
+- Version-linked change impact plans with low/moderate/high/critical impact classification.
+- Explicit impacted-team or all-workspace audience, required actions, accountable owner and delivery dates.
+- Communication channel and plan recorded for email, intranet, team meetings, training or other channels.
+- Draft → planned → in-progress → completed lifecycle with evidence notes and administrator cancellation.
+- Tenant-scoped register, status/impact filters, overdue metrics and bounded CSV export.
+- Planning records coordinate work; PolicyFlow does not send communications or claim delivery.

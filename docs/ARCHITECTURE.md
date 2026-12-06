@@ -53,3 +53,11 @@ Policy and version identifiers are validated within the authenticated organizati
 - Evidence references must already exist for the same policy and tenant; owner assignments require active membership.
 - Only owner/admin/policy-owner can create or update mappings. Read visibility is tenant-scoped, with employees limited to their owned mappings.
 - Framework summaries are derived from active mappings; retired mappings are excluded. Percentages are descriptive workflow metrics only.
+
+ 
+## Milestone 8 change impact and communication planning
+- **PolicyChangeImpactPlan:** tenant, policy and version references; title; impact level; impacted team names or all-workspace marker; required actions; communication channel/plan; planned/due dates; accountable active member; lifecycle status; communication/completion notes; creator/updater and completion timestamp.
+- Version and policy must belong to the authenticated tenant; impacted teams must have active members; all-workspace targeting is exclusive.
+- Plan owner or policy administrators may progress a plan. Planning requires a communication confirmation note; completion requires a completion note; cancellation is administrator-only with a reason.
+- Read access is tenant-scoped; employee access is limited to plans they own. Summary excludes no records but separately counts overdue open work.
+- This is a coordination register, not an outbound email/training delivery integration.
