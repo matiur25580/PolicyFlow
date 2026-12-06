@@ -39,7 +39,8 @@ PolicyFlow helps organizations manage internal policies through controlled versi
 - Bounded policy register CSV export for authorized workspace members.
 - Reporting data is derived from the authenticated organization and is not a compliance certification.
 
-\n## Milestone 4 — Workspace administration & assurance
+
+## Milestone 4 — Workspace administration & assurance
 - Owner/admin-controlled workspace role and team updates with self-change protection.
 - Last-active-owner invariant and owner-only owner grants.
 - Tenant-scoped audit trail CSV export with bounded results.
