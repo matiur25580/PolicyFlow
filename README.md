@@ -83,3 +83,12 @@ PolicyFlow helps organizations manage internal policies through controlled versi
 - Draft → planned → in-progress → completed lifecycle with evidence notes and administrator cancellation.
 - Tenant-scoped register, status/impact filters, overdue metrics and bounded CSV export.
 - Planning records coordinate work; PolicyFlow does not send communications or claim delivery.
+
+ 
+## Milestone 9 — Policy effectiveness reviews
+- Scheduled reviews are bound to a verified published policy version and an active assigned reviewer.
+- Five-part assessment: accuracy, regulatory alignment, operational fit, ownership and evidence quality.
+- Reviewers record criterion ratings, notes, an overall effectiveness rating and retain/revise/retire decision.
+- Identified improvement needs require a documented plan and due date and automatically create a linked remediation finding.
+- Retained effective policies require a future next-review date; retirement archives the policy.
+- Tenant-scoped effectiveness metrics report review completion, overdue items, outcomes and remediation follow-ups.
