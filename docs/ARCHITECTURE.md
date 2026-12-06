@@ -45,3 +45,11 @@ Policy and version identifiers are validated within the authenticated organizati
 - Assignments require active workspace membership. Only the assignee or a policy administrator may start and resolve assigned work.
 - Risk acceptance, closure and reopening are restricted to owner/admin/policy-owner roles and emit audit events.
 - Resolution requires a documented note and an HTTPS evidence reference; closure is a separate administrative step.
+
+ 
+## Milestone 7 control crosswalk
+- **PolicyControlMapping:** organization, policy, framework identifier and display label, control reference/title, primary/supporting mapping type, coverage state, rationale, accountable owner, evidence-reference IDs and creator/updater.
+- Unique index prevents duplicate control references for a policy within a framework and tenant.
+- Evidence references must already exist for the same policy and tenant; owner assignments require active membership.
+- Only owner/admin/policy-owner can create or update mappings. Read visibility is tenant-scoped, with employees limited to their owned mappings.
+- Framework summaries are derived from active mappings; retired mappings are excluded. Percentages are descriptive workflow metrics only.

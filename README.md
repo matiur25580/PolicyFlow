@@ -65,3 +65,12 @@ PolicyFlow helps organizations manage internal policies through controlled versi
 - Resolution requires a documented note and HTTPS evidence reference; privileged closure and reopening are audited.
 - Role-aware visibility, active-member assignment, paginated register and bounded CSV export.
 - Findings are governance records and do not represent an external compliance certification.
+
+ 
+## Milestone 7 — Framework crosswalk & control coverage
+- Tenant-scoped policy-to-control mappings for ISO/IEC 27001:2022, NIST CSF 2.0, SOC 2, HIPAA, GDPR, CIS Controls v8 and custom frameworks.
+- Control reference, title, primary/supporting relationship, coverage state, rationale and accountable active workspace owner.
+- Optional evidence references are validated against the same policy and tenant.
+- Framework-level coverage summaries, paginated register and bounded CSV export.
+- Mapping changes emit append-only audit events; duplicate policy/framework/control mappings are prevented.
+- Coverage percentages are workflow indicators, not certification or audit conclusions.
