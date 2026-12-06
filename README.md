@@ -31,3 +31,10 @@ PolicyFlow helps organizations manage internal policies through controlled versi
 - Evidence references are HTTPS metadata only; no file upload is implemented.
 - PolicyFlow is an internal governance workflow, not legal advice or a compliance certification.
 - Frontend tokens use sessionStorage; production should use Secure, HttpOnly, SameSite refresh cookies with CSRF protections.
+
+\n## Milestone 3 — Governance intelligence & reporting
+- Workspace-scoped policy lifecycle reporting and status distribution.
+- Acknowledgement campaign completion metrics and pending audience counts.
+- 30-day review forecast for upcoming policy obligations.
+- Bounded policy register CSV export for authorized workspace members.
+- Reporting data is derived from the authenticated organization and is not a compliance certification.
