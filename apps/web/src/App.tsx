@@ -4,7 +4,8 @@ type Member={id:string;name:string;email:string;role:string;team:string};
 type Version={_id:string;versionNumber:number;status:string;changeSummary:string;contentMarkdown:string;createdAt?:string};
 type Approval={step:{_id:string;workflowId:string;sequence:number};workflow:any;policy:Policy|null};
 type Campaign={campaign:{_id:string;policyId:string;title:string;dueAt:string;targetTeam:string};acknowledged:number;total:number;pending:number};
-type PolicyException={_id:string;policyId:string;requesterId:string;requesterName:string;policyTitle:string;reason:string;justification:string;compensatingControls:string;requestedUntil:string;status:string;effectiveStatus:string;decisionNote:string};\ntype Finding={_id:string;policyId:string;policyTitle:string;title:string;category:string;severity:string;description:string;remediationPlan:string;assignedTo:string;assigneeName:string;reportedBy:string;reporterName:string;dueAt:string;status:string;overdue:boolean;resolutionNote:string;resolutionEvidenceUrl:string;riskAcceptanceNote:string};
+type PolicyException={_id:string;policyId:string;requesterId:string;requesterName:string;policyTitle:string;reason:string;justification:string;compensatingControls:string;requestedUntil:string;status:string;effectiveStatus:string;decisionNote:string};
+type Finding={_id:string;policyId:string;policyTitle:string;title:string;category:string;severity:string;description:string;remediationPlan:string;assignedTo:string;assigneeName:string;reportedBy:string;reporterName:string;dueAt:string;status:string;overdue:boolean;resolutionNote:string;resolutionEvidenceUrl:string;riskAcceptanceNote:string};
 const API=import.meta.env.VITE_API_URL||"http://localhost:4000/api";
 export default function App(){
  const [token,setToken]=useState(()=>sessionStorage.getItem("pf_access")||""),[refresh,setRefresh]=useState(()=>sessionStorage.getItem("pf_refresh")||"");
