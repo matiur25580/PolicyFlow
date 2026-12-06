@@ -178,7 +178,7 @@ router.patch("/findings/:id/action",async(req:AuthRequest,res)=>{
  }else if(v.action==="resolve"){
   if(!assignee&&!privileged)return res.status(403).json({error:{code:"FINDING_ACTION_FORBIDDEN",message:"Only the assigned owner or a policy administrator can resolve this finding"}});
   if(item.status!=="in_progress"||!v.note||v.note.length<10||!v.evidenceUrl)return res.status(400).json({error:{code:"RESOLUTION_EVIDENCE_REQUIRED",message:"Resolution requires an in-progress finding, a note and an HTTPS evidence URL"}});
-  try{const u=new URL(v.evidenceUrl);if(u.protocol!=="https:"||u.username||u.password)throw new Error("invalid");}catch{return res.status(400).json({error:{code:"INVALID_EVIDENCE_URL",message:"Resolution evidence must be a valid HTTPS URL"}});
+  try{const u=new URL(v.evidenceUrl);if(u.protocol!=="https:"||u.username||u.password)throw new Error("invalid");}catch{return res.status(400).json({error:{code:"INVALID_EVIDENCE_URL",message:"Resolution evidence must be a valid HTTPS URL"}});}
   item.status="resolved";item.resolutionNote=v.note;item.resolutionEvidenceUrl=v.evidenceUrl;item.resolvedBy=new mongoose.Types.ObjectId(p.userId);item.resolvedAt=new Date();
  }else if(v.action==="close"){
   if(!privileged||item.status!=="resolved")return res.status(403).json({error:{code:"FINDING_CLOSE_FORBIDDEN",message:"Only a policy administrator can close a resolved finding"}});
