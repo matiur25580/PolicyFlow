@@ -160,3 +160,8 @@ The 12 dashboard concepts below are arranged in a **single vertical column**. Al
 10. **Change impact planning** — A concept view showing the workflow context, operational signals and review priorities for change impact planning.
 11. **Effectiveness review workspace** — A concept view showing the workflow context, operational signals and review priorities for effectiveness review workspace.
 12. **Governance assurance package** — A concept view showing the workflow context, operational signals and review priorities for governance assurance package.
+
+
+## API and security references
+- [API reference](docs/API.md) — implemented route contracts, access roles, tenant scope and integration boundaries.
+- [Security test matrix](docs/security-test-matrix.md) — current automated evidence and prioritized integration-test gaps.
