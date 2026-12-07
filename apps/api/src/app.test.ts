@@ -1,4 +1,65 @@
-import {describe,it,expect} from "vitest";
+import { describe, expect, it } from "vitest";
 import request from "supertest";
-import {createApp} from "./app.js";
-describe("PolicyFlow foundation",()=>{it("serves liveness",async()=>{const r=await request(createApp()).get("/api/health/live");expect(r.status).toBe(200);expect(r.body).toMatchObject({status:"ok",service:"policyflow-api"});});it("protects the policy library behind authentication",async()=>{const r=await request(createApp()).get("/api/policies");expect(r.status).toBe(401);expect(r.body.error.code).toBe("UNAUTHORIZED");});it("protects governance reports behind authentication",async()=>{const r=await request(createApp()).get("/api/reports/overview");expect(r.status).toBe(401);expect(r.body.error.code).toBe("UNAUTHORIZED");});it("protects workspace membership administration",async()=>{const r=await request(createApp()).patch("/api/members/000000000000000000000001").send({role:"viewer",team:"",status:"active"});expect(r.status).toBe(401);expect(r.body.error.code).toBe("UNAUTHORIZED");});it("protects audit exports",async()=>{const r=await request(createApp()).get("/api/audit.csv");expect(r.status).toBe(401);expect(r.body.error.code).toBe("UNAUTHORIZED");});it("protects policy exception listing behind authentication",async()=>{const r=await request(createApp()).get("/api/exceptions");expect(r.status).toBe(401);expect(r.body.error.code).toBe("UNAUTHORIZED");});it("protects policy exception decisions behind authentication",async()=>{const r=await request(createApp()).patch("/api/exceptions/000000000000000000000001/decision").send({decision:"approved",decisionNote:"Reviewed"});expect(r.status).toBe(401);expect(r.body.error.code).toBe("UNAUTHORIZED");});it("protects policy finding register behind authentication",async()=>{const r=await request(createApp()).get("/api/findings");expect(r.status).toBe(401);expect(r.body.error.code).toBe("UNAUTHORIZED");});it("protects policy finding creation behind authentication",async()=>{const r=await request(createApp()).post("/api/policies/000000000000000000000001/findings").send({title:"Access review gap",category:"access",severity:"high",description:"A documented access control gap was identified during review.",remediationPlan:"Review permissions and record the approved correction.",dueAt:"2027-01-01T00:00:00.000Z"});expect(r.status).toBe(401);expect(r.body.error.code).toBe("UNAUTHORIZED");});it("protects policy finding actions behind authentication",async()=>{const r=await request(createApp()).patch("/api/findings/000000000000000000000001/action").send({action:"start"});expect(r.status).toBe(401);expect(r.body.error.code).toBe("UNAUTHORIZED");});it("protects policy finding CSV export",async()=>{const r=await request(createApp()).get("/api/findings.csv");expect(r.status).toBe(401);expect(r.body.error.code).toBe("UNAUTHORIZED");});it("protects control mapping register behind authentication",async()=>{const r=await request(createApp()).get("/api/control-mappings");expect(r.status).toBe(401);expect(r.body.error.code).toBe("UNAUTHORIZED");});it("protects control mapping creation behind authentication",async()=>{const r=await request(createApp()).post("/api/policies/000000000000000000000001/control-mappings").send({framework:"ISO_27001_2022",frameworkLabel:"ISO/IEC 27001:2022",controlReference:"A.5.1",controlTitle:"Policies for information security",rationale:"The policy establishes an accountable governance requirement."});expect(r.status).toBe(401);expect(r.body.error.code).toBe("UNAUTHORIZED");});it("protects control mapping updates behind authentication",async()=>{const r=await request(createApp()).patch("/api/control-mappings/000000000000000000000001").send({coverageStatus:"mapped"});expect(r.status).toBe(401);expect(r.body.error.code).toBe("UNAUTHORIZED");});it("protects control coverage reports and CSV export",async()=>{const a=await request(createApp()).get("/api/reports/control-coverage"),b=await request(createApp()).get("/api/control-mappings.csv");expect(a.status).toBe(401);expect(a.body.error.code).toBe("UNAUTHORIZED");expect(b.status).toBe(401);expect(b.body.error.code).toBe("UNAUTHORIZED");});it("protects change impact plan register behind authentication",async()=>{const r=await request(createApp()).get("/api/change-impact");expect(r.status).toBe(401);expect(r.body.error.code).toBe("UNAUTHORIZED");});it("protects change impact plan creation behind authentication",async()=>{const r=await request(createApp()).post("/api/policies/000000000000000000000001/change-impact").send({versionId:"000000000000000000000002",title:"Prepare revised policy rollout",impactLevel:"high",impactedTeams:["Operations"],requiredActions:"Update local procedures and brief affected staff.",communicationChannel:"team_meeting",communicationPlan:"Schedule a team briefing and share the revised policy.",plannedAt:"2027-01-01T00:00:00.000Z",dueAt:"2027-01-15T00:00:00.000Z"});expect(r.status).toBe(401);expect(r.body.error.code).toBe("UNAUTHORIZED");});it("protects change impact lifecycle actions behind authentication",async()=>{const r=await request(createApp()).patch("/api/change-impact/000000000000000000000001/action").send({action:"start"});expect(r.status).toBe(401);expect(r.body.error.code).toBe("UNAUTHORIZED");});it("protects change impact reports and CSV export",async()=>{const a=await request(createApp()).get("/api/reports/change-impact"),b=await request(createApp()).get("/api/change-impact.csv");expect(a.status).toBe(401);expect(a.body.error.code).toBe("UNAUTHORIZED");expect(b.status).toBe(401);expect(b.body.error.code).toBe("UNAUTHORIZED");});it("protects review effectiveness reporting behind authentication",async()=>{const r=await request(createApp()).get("/api/reports/review-effectiveness");expect(r.status).toBe(401);expect(r.body.error.code).toBe("UNAUTHORIZED");});it("protects review scheduling behind authentication",async()=>{const r=await request(createApp()).post("/api/policies/000000000000000000000001/reviews").send({dueAt:"2027-01-01T00:00:00.000Z"});expect(r.status).toBe(401);expect(r.body.error.code).toBe("UNAUTHORIZED");});it("protects review completion behind authentication",async()=>{const r=await request(createApp()).patch("/api/reviews/000000000000000000000001/complete").send({outcome:"retain",effectiveness:"effective",checklist:[],notes:"Review completed",nextReviewAt:"2027-01-01T00:00:00.000Z"});expect(r.status).toBe(401);expect(r.body.error.code).toBe("UNAUTHORIZED");});it("protects assurance pack listing behind owner authentication",async()=>{const r=await request(createApp()).get("/api/assurance-packs");expect(r.status).toBe(401);expect(r.body.error.code).toBe("UNAUTHORIZED");});it("protects assurance pack creation behind owner authentication",async()=>{const r=await request(createApp()).post("/api/assurance-packs").send({label:"Quarterly governance review"});expect(r.status).toBe(401);expect(r.body.error.code).toBe("UNAUTHORIZED");});it("protects assurance pack downloads behind owner authentication",async()=>{const r=await request(createApp()).get("/api/assurance-packs/000000000000000000000001/download");expect(r.status).toBe(401);expect(r.body.error.code).toBe("UNAUTHORIZED");});it("returns stable not-found response",async()=>{const r=await request(createApp()).get("/missing");expect(r.status).toBe(404);expect(r.body.error.code).toBe("NOT_FOUND");});});
+import { createApp } from "./app.js";
+
+const protectedRoutes: Array<[string, string]> = [
+  ["GET", "/api/auth/me"], ["GET", "/api/members"], ["PATCH", "/api/members/000000000000000000000001"],
+  ["GET", "/api/dashboard"], ["GET", "/api/policies"], ["POST", "/api/policies"],
+  ["GET", "/api/policies/000000000000000000000001"], ["POST", "/api/policies/000000000000000000000001/versions"],
+  ["POST", "/api/policies/000000000000000000000001/submit"], ["GET", "/api/approvals"],
+  ["PATCH", "/api/approvals/000000000000000000000001/decision"], ["POST", "/api/policies/000000000000000000000001/publish"],
+  ["POST", "/api/policies/000000000000000000000001/campaigns"], ["GET", "/api/campaigns"],
+  ["POST", "/api/campaigns/000000000000000000000001/acknowledge"], ["GET", "/api/policies/000000000000000000000001/reviews"],
+  ["POST", "/api/policies/000000000000000000000001/reviews"], ["PATCH", "/api/reviews/000000000000000000000001/complete"],
+  ["GET", "/api/reports/review-effectiveness"], ["POST", "/api/policies/000000000000000000000001/evidence"],
+  ["POST", "/api/policies/000000000000000000000001/exceptions"], ["GET", "/api/exceptions"],
+  ["PATCH", "/api/exceptions/000000000000000000000001/decision"], ["PATCH", "/api/exceptions/000000000000000000000001/revoke"],
+  ["GET", "/api/exceptions.csv"], ["POST", "/api/policies/000000000000000000000001/findings"],
+  ["GET", "/api/findings"], ["PATCH", "/api/findings/000000000000000000000001/assign"],
+  ["PATCH", "/api/findings/000000000000000000000001/action"], ["GET", "/api/findings.csv"],
+  ["POST", "/api/policies/000000000000000000000001/control-mappings"], ["GET", "/api/control-mappings"],
+  ["PATCH", "/api/control-mappings/000000000000000000000001"], ["GET", "/api/reports/control-coverage"],
+  ["GET", "/api/control-mappings.csv"], ["POST", "/api/policies/000000000000000000000001/change-impact"],
+  ["GET", "/api/change-impact"], ["PATCH", "/api/change-impact/000000000000000000000001/action"],
+  ["GET", "/api/reports/change-impact"], ["GET", "/api/change-impact.csv"],
+  ["POST", "/api/assurance-packs"], ["GET", "/api/assurance-packs"],
+  ["GET", "/api/assurance-packs/000000000000000000000001/download"], ["GET", "/api/audit"],
+  ["GET", "/api/reports/overview"], ["GET", "/api/reports/policies.csv"], ["GET", "/api/audit.csv"],
+];
+
+describe("PolicyFlow HTTP security boundary", () => {
+  it("serves liveness without authentication", async () => {
+    const response = await request(createApp()).get("/api/health/live");
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ status: "ok", service: "policyflow-api" });
+  });
+
+  it("reports readiness with an explicit database state", async () => {
+    const response = await request(createApp()).get("/api/health/ready");
+    expect([200, 503]).toContain(response.status);
+    expect(["ready", "not_ready"]).toContain(response.body.status);
+    expect(["connected", "disconnected"]).toContain(response.body.database);
+  });
+
+  it.each(protectedRoutes)("rejects unauthenticated %s %s", async (method, path) => {
+    const agent = request(createApp());
+    const response = method === "GET" ? await agent.get(path)
+      : method === "POST" ? await agent.post(path)
+      : await agent.patch(path);
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe("UNAUTHORIZED");
+  });
+
+  it("rejects malformed bearer tokens", async () => {
+    const response = await request(createApp()).get("/api/policies")
+      .set("Authorization", "Bearer malformed-token");
+    expect(response.status).toBe(401);
+    expect(response.body.error.code).toBe("UNAUTHORIZED");
+  });
+
+  it("returns a stable not-found response", async () => {
+    const response = await request(createApp()).get("/missing");
+    expect(response.status).toBe(404);
+    expect(response.body.error.code).toBe("NOT_FOUND");
+  });
+});
