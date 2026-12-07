@@ -105,3 +105,58 @@ PolicyFlow helps organizations manage internal policies through controlled versi
 
 ### Project completion
 All ten planned milestones are implemented and merged to `main`. Deployment and production secret configuration remain an operator-owned step; no deployment is performed by this workflow.
+
+
+---
+
+## Enterprise project guide
+
+### Product positioning
+Governance teams manage controlled policy versions, approvals, acknowledgements, reviews, exceptions, findings and assurance evidence.
+
+### Capability map
+- Policy governance command center
+- Policy library and ownership
+- Version history and comparison
+- Sequential approval workflow
+- Acknowledgement campaigns
+- Scheduled review calendar
+- Policy exception register
+- Findings and remediation
+- Framework control crosswalk
+- Change impact planning
+- Effectiveness review workspace
+- Governance assurance package
+
+### Architecture and engineering approach
+Build on the repository's existing React, TypeScript, Express and MongoDB/Mongoose foundation. Keep domain rules and authorization in the API, validate untrusted input at boundaries, and preserve tenant scope and auditable workflow decisions where implemented.
+
+### Security and operational guidance
+- Keep production secrets outside source control; use managed secret injection and HTTPS.
+- Apply least privilege, bounded pagination, validated lifecycle transitions and server-side authorization.
+- Treat the frontend as a user-experience layer, not a security boundary.
+- The feature and integration boundaries documented in the milestone notes remain authoritative.
+
+### Quality gates
+Run the repository's documented typecheck, test, lint/format and build commands before release. Verify CI against the exact commit being reviewed.
+
+### Industry-aligned roadmap candidates
+Potential future investments include SSO/MFA, lifecycle-based provisioning, event-driven integrations with retry/idempotency contracts, richer observability and service objectives, accessibility verification, retention controls, recovery exercises and threat-model review. These are candidates, not claims of delivered functionality.
+
+## Illustrative dashboard gallery
+The 12 dashboard concepts below are arranged in a **single vertical column**. All records, counts and chart values are fictional sample data. These are illustrative mockups, not captured product screenshots, live metrics or proof that every pictured workflow is implemented.
+
+![PolicyFlow — 12 illustrative dashboard concepts](docs/assets/dashboard-gallery.svg)
+
+1. **Policy governance command center** — A concept view showing the workflow context, operational signals and review priorities for policy governance command center.
+2. **Policy library and ownership** — A concept view showing the workflow context, operational signals and review priorities for policy library and ownership.
+3. **Version history and comparison** — A concept view showing the workflow context, operational signals and review priorities for version history and comparison.
+4. **Sequential approval workflow** — A concept view showing the workflow context, operational signals and review priorities for sequential approval workflow.
+5. **Acknowledgement campaigns** — A concept view showing the workflow context, operational signals and review priorities for acknowledgement campaigns.
+6. **Scheduled review calendar** — A concept view showing the workflow context, operational signals and review priorities for scheduled review calendar.
+7. **Policy exception register** — A concept view showing the workflow context, operational signals and review priorities for policy exception register.
+8. **Findings and remediation** — A concept view showing the workflow context, operational signals and review priorities for findings and remediation.
+9. **Framework control crosswalk** — A concept view showing the workflow context, operational signals and review priorities for framework control crosswalk.
+10. **Change impact planning** — A concept view showing the workflow context, operational signals and review priorities for change impact planning.
+11. **Effectiveness review workspace** — A concept view showing the workflow context, operational signals and review priorities for effectiveness review workspace.
+12. **Governance assurance package** — A concept view showing the workflow context, operational signals and review priorities for governance assurance package.
